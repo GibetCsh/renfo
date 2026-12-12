@@ -1,0 +1,54 @@
+name: Version
+
+# À chaque mise à jour de main (merge d'une PR), incrémente le dernier chiffre
+# de la version, complète le CHANGELOG et pose un tag vX.Y.Z.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: version
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    # Les commits poussés par ce workflow ne relancent pas de workflow (GITHUB_TOKEN),
+    # mais on se protège quand même d'une boucle.
+    if: "!startsWith(github.event.head_commit.message, 'Version ')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Version déjà changée à la main ?
+        id: manual
+        run: |
+          if git diff --name-only HEAD~1 HEAD | grep -qx version.js; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Incrémenter la version
+        if: steps.manual.outputs.changed == 'false'
+        env:
+          TITLE: ${{ github.event.head_commit.message }}
+        run: node scripts/bump-version.mjs "$TITLE"
+
+      - name: Commit et tag
+        run: |
+          VERSION=$(sed -n 's/.*APP_VERSION = "\(.*\)".*/\1/p' version.js)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet; then
+            git commit -am "Version $VERSION"
+            git push
+          fi
+          if ! git ls-remote --exit-code --tags origin "v$VERSION" >/dev/null; then
+            git tag "v$VERSION"
+            git push origin "v$VERSION"
+          fi

@@ -22,3 +22,13 @@ Tout le contenu est dans [`data.js`](data.js). Pour intégrer un exemple directe
 media: { gif: "https://…/exercice.gif" }   // ou
 media: { youtube: "ID_DE_LA_VIDEO" }
 ```
+
+## Version
+
+La version s'affiche en bas de l'écran d'accueil (`version.js`). À chaque mise à jour de `main` (merge d'une PR), le workflow [`version.yml`](.github/workflows/version.yml) incrémente le dernier chiffre, ajoute une ligne au [CHANGELOG](CHANGELOG.md) et pose un tag `vX.Y.Z`. Pour une nouvelle fonctionnalité, on peut passer soi-même à la version mineure suivante dans la PR : le workflow ne l'incrémente alors pas une seconde fois.
+
+## Sur iPhone
+
+- Ouvrir l'appli dans Safari puis Partager > « Sur l'écran d'accueil » pour l'avoir en plein écran.
+- L'écran reste allumé pendant la séance (Safari iOS 16.4+, et iOS 18.4+ depuis l'écran d'accueil). Sinon, un message le signale.
+- Safari ne permet pas de faire vibrer l'iPhone depuis une page web sans toucher l'écran. En fin de chrono, l'appli émet donc un bip et fait clignoter l'écran ; les boutons, eux, donnent un retour haptique (iOS 18+). Une option permet d'entendre les bips même en mode silencieux (iOS 17+).

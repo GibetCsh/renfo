@@ -45,7 +45,8 @@
 
   const sideName = (ex, side) => {
     const label = ex.sideLabel || "côté";
-    return `${label.charAt(0).toUpperCase() + label.slice(1)} ${side}`;
+    const word = label === "côté" && side === "droite" ? "droit" : side;
+    return `${label.charAt(0).toUpperCase() + label.slice(1)} ${word}`;
   };
 
   // ---------- Son, vibration, écran allumé ----------
@@ -58,6 +59,16 @@
     }
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
   }
+  // iOS 17+ : type "playback" pour entendre les bips même en mode silencieux (option).
+  function applyAudioSession() {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = store.get("soundSilent", false) ? "playback" : "auto";
+    } catch {
+      /* non pris en charge */
+    }
+  }
+  applyAudioSession();
+
   function beep(freq = 880, duration = 0.12) {
     if (!audioCtx || !store.get("sound", true)) return;
     const osc = audioCtx.createOscillator();
@@ -70,24 +81,75 @@
     osc.start();
     osc.stop(audioCtx.currentTime + duration);
   }
-  const vibrate = (pattern) => navigator.vibrate && navigator.vibrate(pattern);
+  // Android : vraie vibration. iPhone : Safari ne permet pas de vibrer sans toucher l'écran,
+  // on fait donc clignoter l'écran en plus du bip.
+  const vibrate = (pattern) => {
+    if (navigator.vibrate) navigator.vibrate(pattern);
+    document.body.classList.remove("flash");
+    void document.body.offsetWidth;
+    document.body.classList.add("flash");
+  };
 
+  // iPhone : retour haptique quand on appuie sur un bouton, via un interrupteur
+  // <input type="checkbox" switch> caché (Safari 17.4+) sous un label transparent.
+  const isIOS =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  function addHaptics(root) {
+    if (!isIOS || !store.get("haptics", true)) return;
+    root.querySelectorAll(".btn, .back").forEach((el) => {
+      if (el.disabled || el.querySelector(":scope > .haptic")) return;
+      const label = document.createElement("label");
+      label.className = "haptic";
+      label.setAttribute("aria-hidden", "true");
+      const sw = document.createElement("input");
+      sw.type = "checkbox";
+      sw.setAttribute("switch", "");
+      sw.tabIndex = -1;
+      sw.addEventListener("click", (e) => e.stopPropagation());
+      label.append(sw);
+      el.append(label);
+    });
+  }
+
+  // Garde l'écran allumé pendant la séance (Screen Wake Lock : Safari iOS 16.4+,
+  // et iOS 18.4+ pour une appli ajoutée à l'écran d'accueil).
   let wakeLock = null;
+  let wakeWanted = false;
+  let wakeOk = null; // null = pas encore demandé, true / false ensuite
   async function keepAwake(on) {
+    wakeWanted = on;
     try {
-      if (on && "wakeLock" in navigator && !wakeLock) {
-        wakeLock = await navigator.wakeLock.request("screen");
-        wakeLock.addEventListener("release", () => (wakeLock = null));
+      if (on && !wakeLock) {
+        if (!("wakeLock" in navigator)) throw new Error("non pris en charge");
+        const lock = await navigator.wakeLock.request("screen");
+        if (!wakeWanted) return lock.release();
+        wakeLock = lock;
+        wakeLock.addEventListener("release", () => {
+          wakeLock = null;
+        });
+        setWakeStatus(true);
       } else if (!on && wakeLock) {
-        await wakeLock.release();
+        const lock = wakeLock;
         wakeLock = null;
+        await lock.release();
       }
     } catch {
-      /* pas grave */
+      if (on) setWakeStatus(false);
     }
   }
+  function setWakeStatus(ok) {
+    wakeOk = ok;
+    const el = document.getElementById("wake");
+    if (el) el.outerHTML = wakeHtml();
+  }
+  function wakeHtml() {
+    if (wakeOk === false)
+      return `<p id="wake" class="wake warn small">Écran pas maintenu allumé : mets « Verrouillage auto » sur Jamais pendant la séance.</p>`;
+    return `<p id="wake" class="wake small muted" ${wakeOk ? "" : "hidden"}>☀︎ Écran maintenu allumé</p>`;
+  }
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && state.view === "run") keepAwake(true);
+    if (document.visibilityState === "visible" && state.view === "run" && !wakeLock) keepAwake(true);
   });
 
   // ---------- État ----------
@@ -203,9 +265,16 @@
         <p class="muted">Renforcement pour la plongée technique. Choisis ta séance du jour.</p>
       </header>
       ${cards}
-      <p class="small muted" style="margin-top:20px">
-        <label><input type="checkbox" data-action="sound" ${store.get("sound", true) ? "checked" : ""}> Bips sonores pendant les chronos</label>
-      </p>`;
+      <section class="options small muted">
+        <label><input type="checkbox" data-action="opt" data-key="sound" ${store.get("sound", true) ? "checked" : ""}> Bips sonores pendant les chronos</label>
+        ${
+          "audioSession" in navigator
+            ? `<label><input type="checkbox" data-action="opt" data-key="soundSilent" ${store.get("soundSilent", false) ? "checked" : ""}> Bips même en mode silencieux</label>`
+            : ""
+        }
+        ${isIOS ? `<label><input type="checkbox" data-action="opt" data-key="haptics" ${store.get("haptics", true) ? "checked" : ""}> Retour haptique sur les boutons</label>` : ""}
+      </section>
+      <footer class="small muted version">Renfo · version ${esc(window.APP_VERSION || "?")}</footer>`;
   }
 
   function mediaHtml(ex) {
@@ -370,6 +439,7 @@
           <span class="small muted">${doneWork}/${workSteps.length}</span>
         </div>
         <div class="progress"><div style="width:${pct}%"></div></div>
+        ${wakeHtml()}
         <div class="run-body">${body}</div>
         <div class="run-controls">${controls}</div>
       </section>`;
@@ -389,6 +459,7 @@
   function render() {
     const views = { home: viewHome, session: viewSession, run: viewRun, done: viewDone };
     app.innerHTML = (views[state.view] || viewHome)();
+    addHaptics(app);
   }
 
   // Mise à jour légère du chrono, sans tout redessiner.
@@ -571,8 +642,9 @@
       state.enabled[Number(el.dataset.i)] = el.checked;
       store.set("enabled:" + state.session.id, state.enabled);
       render();
-    } else if (el.dataset.action === "sound") {
-      store.set("sound", el.checked);
+    } else if (el.dataset.action === "opt") {
+      store.set(el.dataset.key, el.checked);
+      if (el.dataset.key === "soundSilent") applyAudioSession();
     }
   });
 
