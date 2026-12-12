@@ -1,4 +1,4 @@
-# Renfo
+# Backplate
 
 Petite webapp (HTML/CSS/JS, sans dépendance ni build) pour faire ses séances de renforcement sur téléphone.
 

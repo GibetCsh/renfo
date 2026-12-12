@@ -1,5 +1,9 @@
 # Historique des versions
 
+## 0.3.0 · 2026-12-12
+
+- L'appli s'appelle désormais Backplate, avec un logo et une icône d'écran d'accueil en forme de plaque dorsale.
+
 ## 0.2.0 · 2026-12-12
 
 - Numéro de version affiché dans l'appli, incrémenté à chaque mise à jour de main.

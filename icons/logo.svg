@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Backplate</title>
+  <defs>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f4f8fa"/>
+      <stop offset=".6" stop-color="#d3dee5"/>
+      <stop offset="1" stop-color="#a9bcc7"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#0b3d5c"/>
+  <!-- Plaque dorsale : épaules arrondies, taille légèrement cintrée -->
+  <path fill="url(#steel)" d="
+    M 176 58
+    Q 256 42 336 58
+    Q 380 66 382 112
+    L 372 238
+    Q 368 262 380 300
+    L 386 408
+    Q 388 456 336 460
+    L 176 460
+    Q 124 456 126 408
+    L 132 300
+    Q 144 262 140 238
+    L 130 112
+    Q 132 66 176 58 Z"/>
+  <!-- canal central embouti -->
+  <rect x="230" y="104" width="52" height="300" rx="26" fill="#b2c3cd"/>
+  <g fill="#0b3d5c">
+    <!-- fentes d'épaules -->
+    <rect x="164" y="88" width="28" height="100" rx="14"/>
+    <rect x="320" y="88" width="28" height="100" rx="14"/>
+    <!-- fentes de ceinture -->
+    <rect x="160" y="300" width="28" height="104" rx="14"/>
+    <rect x="324" y="300" width="28" height="104" rx="14"/>
+    <!-- fentes des boulons de bouteille, dans le canal -->
+    <rect x="245" y="130" width="22" height="56" rx="11"/>
+    <rect x="245" y="320" width="22" height="56" rx="11"/>
+    <!-- fente d'entrejambe -->
+    <rect x="220" y="420" width="72" height="22" rx="11"/>
+  </g>
+</svg>

@@ -307,3 +307,6 @@ body.flash { animation: flash .9s ease-out; }
   .btn.big { min-height: 54px; }
   .run-controls .btn.ghost { min-height: 40px; padding-block: 8px; }
 }
+
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; color: var(--muted); }
+.brand img { border-radius: 10px; }

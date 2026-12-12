@@ -261,6 +261,7 @@
     }).join("");
     return `
       <header class="header">
+        <div class="brand"><img src="icons/logo.svg" alt="" width="44" height="44"><span>Backplate</span></div>
         <h1>Mes séances de renfo</h1>
         <p class="muted">Renforcement pour la plongée technique. Choisis ta séance du jour.</p>
       </header>
@@ -274,7 +275,7 @@
         }
         ${isIOS ? `<label><input type="checkbox" data-action="opt" data-key="haptics" ${store.get("haptics", true) ? "checked" : ""}> Retour haptique sur les boutons</label>` : ""}
       </section>
-      <footer class="small muted version">Renfo · version ${esc(window.APP_VERSION || "?")}</footer>`;
+      <footer class="small muted version">Backplate · version ${esc(window.APP_VERSION || "?")}</footer>`;
   }
 
   function mediaHtml(ex) {
