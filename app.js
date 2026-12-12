@@ -149,17 +149,29 @@
     state.view = view;
     if (sessionId) state.session = SESSIONS.find((s) => s.id === sessionId) || null;
     if (view === "session" && state.session) state.enabled = enabledFor(state.session);
-    const hash = view === "home" ? "#/" : `#/${view}/${state.session.id}`;
-    if (location.hash !== hash) history.pushState(null, "", hash);
+    // Seules la liste et la fiche de séance ont une adresse (#seance-a…).
+    const hash = view === "home" ? "" : `#seance-${state.session.id.toLowerCase()}`;
+    if (location.hash !== hash) {
+      if (hash) {
+        ignoreHash = true;
+        location.hash = hash;
+      } else history.pushState(null, "", location.pathname + location.search);
+    }
     render();
     window.scrollTo(0, 0);
   }
 
+  let ignoreHash = false;
   function fromHash() {
-    const [, view, id] = location.hash.split("/");
-    const session = SESSIONS.find((s) => s.id === id);
+    if (ignoreHash) {
+      ignoreHash = false;
+      return;
+    }
+    const m = /^#seance-(\w+)$/.exec(location.hash);
+    const session = m && SESSIONS.find((s) => s.id.toLowerCase() === m[1].toLowerCase());
     stopTimer();
-    if (session && (view === "session" || view === "run")) {
+    keepAwake(false);
+    if (session) {
       // On ne reprend pas une séance en cours après un rechargement : retour à la fiche.
       state.session = session;
       state.enabled = enabledFor(session);
@@ -169,6 +181,7 @@
     }
     render();
   }
+  window.addEventListener("hashchange", fromHash);
   window.addEventListener("popstate", fromHash);
 
   // ---------- Vues ----------
@@ -504,7 +517,18 @@
         startRun();
         break;
       case "quit":
-        if (confirm("Quitter la séance en cours ?")) go("session", state.session.id);
+        // Deux appuis pour quitter, pour éviter une sortie par erreur.
+        if (el.dataset.armed) go("session", state.session.id);
+        else {
+          el.dataset.armed = "1";
+          el.textContent = "Appuie encore pour quitter";
+          setTimeout(() => {
+            if (el.isConnected) {
+              delete el.dataset.armed;
+              el.textContent = "✕ Quitter";
+            }
+          }, 3000);
+        }
         break;
       case "next":
         next();
