@@ -1,9 +1,11 @@
 # Backplate
 
+**Appli en ligne : https://gibetcsh.github.io/renfo/**
+
 Petite webapp (HTML/CSS/JS, sans dépendance ni build) pour faire ses séances de renforcement sur téléphone.
 
 - **Choisir sa séance** : Renfo A (tronc, épaules, portage) ou Renfo B (jambes, hanches, palmage).
-- **Fiche de séance** : exercices avec volume, description, adaptations et lien vers une démo. Choix du nombre de séries (1, 2 ou 3) et des exercices à inclure (le clamshell est une alternative décochée par défaut).
+- **Fiche de séance** : exercices avec volume, description, adaptations, un exemple intégré (animation ou vidéo) et un lien vers un tutoriel détaillé. Choix du nombre de séries (1, 2 ou 3) et des exercices à inclure (le clamshell est une alternative décochée par défaut).
 - **Mode séance** : l'appli enchaîne les exercices série par série et côté par côté.
   - Exercice chronométré : bouton « Démarrer », décompte de 3 s puis chrono, bips et vibration à la fin.
   - Exercice en répétitions : bouton « Fait, suivant ».
@@ -16,12 +18,17 @@ Ouvrir `index.html` dans un navigateur, ou activer GitHub Pages sur la branche p
 
 ## Modifier les séances
 
-Tout le contenu est dans [`data.js`](data.js). Pour intégrer un exemple directement dans l'appli plutôt qu'un lien, ajouter à un exercice :
+Tout le contenu est dans [`data.js`](data.js). L'exemple de chaque exercice est défini par `media` :
 
 ```js
-media: { gif: "https://…/exercice.gif" }   // ou
-media: { youtube: "ID_DE_LA_VIDEO" }
+media: { frames: ["img/exercices/x-0.jpg", "img/exercices/x-1.jpg"] } // deux positions en boucle
+media: { gif: "https://…/exercice.gif" }                              // une animation GIF
+media: { youtube: "ID_DE_LA_VIDEO" }                                  // un lecteur YouTube
 ```
+
+## Crédits
+
+Les photos de `img/exercices/` viennent de [Free Exercise DB](https://github.com/yuhonas/free-exercise-db), dans le domaine public (Unlicense). Les vidéos YouTube appartiennent à leurs auteurs et sont seulement intégrées.
 
 ## Version
 
