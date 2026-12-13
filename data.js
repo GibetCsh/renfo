@@ -7,7 +7,10 @@
 //   perSide   true si l'exercice se fait de chaque côté (une étape par côté)
 //   sets      nombre de séries (peut être changé au lancement : 1, 2 ou 3)
 //   video     lien vers la démo (ouvert dans un nouvel onglet)
-//   media     optionnel : { gif: "url" } ou { youtube: "id" } pour intégrer l'exemple dans l'appli
+//   media     exemple intégré dans l'appli, au choix :
+//               { frames: ["img/…-0.jpg", "img/…-1.jpg"] }  positions de départ et d'arrivée, en boucle
+//               { gif: "url" }                               une animation GIF
+//               { youtube: "id" }                            un lecteur vidéo YouTube
 //   optional  true si l'exercice est décoché par défaut (alternative)
 
 window.SESSIONS = [
@@ -24,6 +27,7 @@ window.SESSIONS = [
     exercises: [
       {
         name: "Planche latérale",
+        media: { frames: ["img/exercices/planche-laterale-0.jpg", "img/exercices/planche-laterale-1.jpg"] },
         type: "time",
         target: 30,
         volume: "2 × 30–45 s par côté",
@@ -37,6 +41,7 @@ window.SESSIONS = [
       },
       {
         name: "Dead bug",
+        media: { frames: ["img/exercices/dead-bug-0.jpg", "img/exercices/dead-bug-1.jpg"] },
         type: "reps",
         target: "8 à 10 répétitions",
         volume: "2 × 8–10 par côté",
@@ -47,6 +52,7 @@ window.SESSIONS = [
       },
       {
         name: "Marche chargée à une main",
+        media: { frames: ["img/exercices/marche-chargee-0.jpg", "img/exercices/marche-chargee-1.jpg"] },
         type: "reps",
         target: "40 m",
         volume: "2 × 40 m par côté",
@@ -59,6 +65,7 @@ window.SESSIONS = [
       },
       {
         name: "Y-T-W au sol",
+        media: { youtube: "A0FzBIoqppg" },
         type: "reps",
         target: "10 répétitions par lettre (Y, T, W)",
         volume: "2 × 10 par lettre",
@@ -73,6 +80,7 @@ window.SESSIONS = [
       },
       {
         name: "Pompes",
+        media: { frames: ["img/exercices/pompes-0.jpg", "img/exercices/pompes-1.jpg"] },
         type: "reps",
         target: "8 à 12 répétitions",
         volume: "2 × 8–12",
@@ -84,6 +92,7 @@ window.SESSIONS = [
       },
       {
         name: "Hollow hold",
+        media: { youtube: "R4rLjkmbHjw" },
         type: "time",
         target: 20,
         volume: "2 × 20–30 s",
@@ -108,6 +117,7 @@ window.SESSIONS = [
     exercises: [
       {
         name: "Squat bulgare",
+        media: { youtube: "z0meGj_UsPM" },
         type: "reps",
         target: "8 répétitions",
         volume: "2 × 8 par jambe",
@@ -122,6 +132,7 @@ window.SESSIONS = [
       },
       {
         name: "Pont fessier unilatéral",
+        media: { frames: ["img/exercices/pont-fessier-0.jpg", "img/exercices/pont-fessier-1.jpg"] },
         type: "reps",
         target: "10 répétitions",
         volume: "2 × 10 par côté",
@@ -134,6 +145,7 @@ window.SESSIONS = [
       },
       {
         name: "Montée de mollets unilatérale",
+        media: { youtube: "d6Cv1qKF_Jk" },
         type: "reps",
         target: "12 à 15 répétitions",
         volume: "2 × 12–15 par jambe",
@@ -147,6 +159,7 @@ window.SESSIONS = [
       },
       {
         name: "Step-down",
+        media: { youtube: "UfVYtlQ-5-Q" },
         type: "reps",
         target: "8 répétitions",
         volume: "2 × 8 par jambe",
@@ -159,6 +172,7 @@ window.SESSIONS = [
       },
       {
         name: "Équilibre sur une jambe",
+        media: { youtube: "7SF7AYh2_Yw" },
         type: "time",
         target: 30,
         volume: "2 × 30 s par côté",
@@ -172,6 +186,7 @@ window.SESSIONS = [
       },
       {
         name: "Marche latérale avec élastique",
+        media: { frames: ["img/exercices/marche-laterale-0.jpg", "img/exercices/marche-laterale-1.jpg"] },
         type: "reps",
         target: "12 à 15 pas",
         volume: "2 × 12–15 pas par côté",
@@ -184,6 +199,7 @@ window.SESSIONS = [
       },
       {
         name: "Clamshell",
+        media: { youtube: "2mMuZk69yCo" },
         type: "reps",
         target: "12 à 15 répétitions",
         volume: "2 × 12–15 par côté",
@@ -197,6 +213,7 @@ window.SESSIONS = [
       },
       {
         name: "Mobilité : fléchisseurs de hanche",
+        media: { frames: ["img/exercices/flechisseurs-hanche-0.jpg", "img/exercices/flechisseurs-hanche-1.jpg"] },
         type: "time",
         target: 60,
         volume: "1 min par côté",
@@ -209,6 +226,7 @@ window.SESSIONS = [
       },
       {
         name: "Respiration diaphragmatique",
+        media: { youtube: "eZY3VK5TFzo" },
         type: "time",
         target: 120,
         volume: "2 min",

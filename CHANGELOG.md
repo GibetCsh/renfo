@@ -1,5 +1,11 @@
 # Historique des versions
 
+## 0.4.0 · 2026-12-13
+
+- Exemple intégré pour chaque exercice, dans la fiche et pendant la séance : animation (deux positions en boucle) ou lecteur vidéo YouTube. Pendant la récup, l'exemple de l'exercice suivant s'affiche.
+- Le bouton principal du mode séance reste toujours visible en bas de l'écran.
+- Lien vers l'appli en ligne dans le README.
+
 ## 0.3.0 · 2026-12-12
 
 - L'appli s'appelle désormais Backplate, avec un logo et une icône d'écran d'accueil en forme de plaque dorsale.

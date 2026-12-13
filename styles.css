@@ -163,13 +163,28 @@ a { color: var(--accent); }
 .ex .adapt { font-size: .875rem; color: var(--muted); }
 
 .media {
-  margin-top: 8px;
+  margin: 8px 0 0;
   border-radius: 10px;
   overflow: hidden;
   background: #000;
 }
 .media img, .media iframe { display: block; width: 100%; border: 0; }
-.media iframe { aspect-ratio: 16 / 9; }
+.media iframe { aspect-ratio: 16 / 9; height: auto; }
+
+/* Deux positions qui alternent, comme un GIF */
+.media.frames { position: relative; aspect-ratio: 4 / 3; background: #fff; }
+.media.frames img { position: absolute; inset: 0; height: 100%; object-fit: cover; }
+.media.frames .f1 { animation: frame 2.4s steps(1, end) infinite; }
+@keyframes frame {
+  0% { opacity: 0; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .media.frames .f1 { animation-duration: 6s; }
+}
+
+.run-body .media { width: min(100%, 44vh); margin-inline: auto; }
+.run-body .media.video { width: 100%; max-width: 560px; }
 
 .sticky-start {
   position: sticky;
@@ -246,7 +261,14 @@ a { color: var(--accent); }
 
 .next-up { font-size: .9rem; color: var(--muted); }
 
-.run-controls { display: grid; gap: 10px; }
+.run-controls {
+  display: grid;
+  gap: 10px;
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0 calc(6px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--bg) 18%);
+}
 .run-controls .row { display: flex; gap: 10px; }
 .run-controls .row > * { flex: 1; }
 

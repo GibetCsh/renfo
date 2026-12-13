@@ -278,18 +278,30 @@
       <footer class="small muted version">Backplate · version ${esc(window.APP_VERSION || "?")}</footer>`;
   }
 
+  // Exemple de l'exercice : deux positions qui alternent (effet GIF), un GIF ou un lecteur YouTube.
   function mediaHtml(ex) {
-    if (!ex.media) return "";
-    if (ex.media.gif)
-      return `<div class="media"><img src="${esc(ex.media.gif)}" alt="Démonstration : ${esc(ex.name)}" loading="lazy"></div>`;
-    if (ex.media.youtube)
-      return `<div class="media"><iframe src="https://www.youtube-nocookie.com/embed/${esc(ex.media.youtube)}?rel=0" title="${esc(ex.name)}" allowfullscreen loading="lazy"></iframe></div>`;
+    const m = ex.media;
+    if (!m) return "";
+    const alt = `Démonstration : ${esc(ex.name)}`;
+    if (m.frames)
+      return `<figure class="media frames" role="img" aria-label="${alt}">${m.frames
+        .map((src, i) => `<img src="${esc(src)}" alt="" class="f${i}" loading="lazy">`)
+        .join("")}</figure>`;
+    if (m.gif) return `<figure class="media"><img src="${esc(m.gif)}" alt="${alt}" loading="lazy"></figure>`;
+    if (m.youtube) {
+      const id = encodeURIComponent(m.youtube);
+      return `<figure class="media video">
+          <iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1&modestbranding=1"
+            title="${alt}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>
+        </figure>
+        <p class="small"><a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">Ouvrir la vidéo dans YouTube</a></p>`;
+    }
     return "";
   }
 
   function videoLink(ex) {
     return ex.video
-      ? `<a href="${esc(ex.video)}" target="_blank" rel="noopener">▶ Voir la démo</a>`
+      ? `<a href="${esc(ex.video)}" target="_blank" rel="noopener">▶ Tutoriel détaillé</a>`
       : `<span class="small muted">Pas de vidéo</span>`;
   }
 
@@ -387,7 +399,8 @@
         ${ringHtml(t ? t.remaining : st.duration, t ? t.total : st.duration)}
         <p class="next-up">Ensuite</p>
         <h1 style="font-size:1.5rem">${esc(n.ex.name)}</h1>
-        <p class="muted">${esc(describeWork(n))}${n.ex.type === "time" ? ` · ${fmtTime(n.ex.target)} s` : ` · ${esc(n.ex.target)}`}</p>`;
+        <p class="muted">${esc(describeWork(n))}${n.ex.type === "time" ? ` · ${fmtTime(n.ex.target)} s` : ` · ${esc(n.ex.target)}`}</p>
+        ${n.ex !== (state.steps[state.i - 1] || {}).ex ? mediaHtml(n.ex) : ""}`;
       controls = `
         <div class="row">
           <button class="btn secondary" data-action="add15">+15 s</button>
@@ -409,8 +422,8 @@
         <p class="phase">Exercice ${ex ? state.session.exercises.indexOf(ex) + 1 : ""}${sub ? " · " + esc(sub) : ""}</p>
         <h1>${esc(ex.name)}</h1>
         ${center}
-        <p class="desc">${esc(ex.description)}</p>
         ${mediaHtml(ex)}
+        <p class="desc">${esc(ex.description)}</p>
         <p>${videoLink(ex)}</p>`;
 
       if (ex.type === "time") {
