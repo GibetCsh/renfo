@@ -178,7 +178,7 @@ window.SESSIONS = [
       {
         name: "Step-down",
         block: 2,
-        media: { anim: "step-down", side: "droite", youtube: "UfVYtlQ-5-Q" },
+        media: { anim: "step-down", ext: "svg", side: "droite", youtube: "sqXgAtf9Ya0" },
         muscles: "cuisses et fessiers",
         type: "reps",
         est: 36,
@@ -187,7 +187,8 @@ window.SESSIONS = [
         perSide: true,
         sideLabel: "jambe",
         description:
-          "Descends de la marche en 3 secondes sur la jambe d'appui, genou dans l'axe du pied, bassin stable. Remonte sans élan.",
+          "Descends vers l'avant de la marche, en 3 secondes, jusqu'à effleurer le sol du talon libre, sans t'y appuyer. Remonte sans élan. Marche de 15 à 20 cm, orteils d'appui au bord, genou dans l'axe des orteils, bassin horizontal, talon d'appui au sol.",
+        adapt: "Besoin d'équilibre : une main au mur.",
         video: "https://support.runna.com/fr/articles/6332493-tutoriel-d-exercices-de-descente",
       },
       {
