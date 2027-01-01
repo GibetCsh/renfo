@@ -5,8 +5,10 @@
   const app = document.getElementById("app");
 
   const SIDE_SWITCH_REST = 10; // s, entre côté gauche et côté droit
-  const SET_REST = 30; // s, entre deux séries du même exercice
-  const GET_READY = 3; // s, décompte avant un exercice chronométré
+  const GET_READY = 3; // s, décompte avant un chrono lancé à la main ou après une récup passée
+  const CHAIN_READY = 5; // s, décompte pour se placer quand un chrono suit un autre exercice du bloc
+  const CHANGE_ESTIMATE = 10; // s, temps compté pour changer d'exercice (durée estimée seulement)
+  const MAX_ROUNDS = 2;
 
   // ---------- Stockage local ----------
 
@@ -97,7 +99,7 @@
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   function addHaptics(root) {
     if (!isIOS || !store.get("haptics", true)) return;
-    root.querySelectorAll(".btn, .back").forEach((el) => {
+    root.querySelectorAll(".btn, .icon-btn, .seg button").forEach((el) => {
       if (el.disabled || el.querySelector(":scope > .haptic")) return;
       const label = document.createElement("label");
       label.className = "haptic";
@@ -145,8 +147,8 @@
   }
   function wakeHtml() {
     if (wakeOk === false)
-      return `<p id="wake" class="wake warn small">Écran pas maintenu allumé : mets « Verrouillage auto » sur Jamais pendant la séance.</p>`;
-    return `<p id="wake" class="wake small muted" ${wakeOk ? "" : "hidden"}>☀︎ Écran maintenu allumé</p>`;
+      return `<p id="wake" class="wake">L'écran peut s'éteindre : mets «\u00a0Verrouillage auto\u00a0» sur Jamais pendant la séance.</p>`;
+    return `<p id="wake" class="wake" hidden></p>`;
   }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && state.view === "run" && !wakeLock) keepAwake(true);
@@ -157,28 +159,39 @@
   const state = {
     view: "home", // home | session | run | done
     session: null,
-    sets: store.get("sets", 2),
+    sets: Math.min(MAX_ROUNDS, store.get("sets", MAX_ROUNDS)), // tours par bloc
     enabled: {}, // index d'exercice -> bool
     steps: [],
     i: 0,
+    startedAt: 0, // heure de début, pour la durée affichée à la fin
     timer: null, // { total, remaining, running, endAt, phase: "ready" | "go" }
   };
 
   function enabledFor(session) {
-    const saved = store.get("enabled:" + session.id, null);
-    return session.exercises.map((ex, i) => (saved && i in saved ? saved[i] : !ex.optional));
+    // Enregistré par nom, pour survivre à un changement d'ordre des exercices.
+    const saved = store.get("included:" + session.id, {});
+    return session.exercises.map((ex) => saved[ex.name] ?? !ex.optional);
   }
 
   // ---------- Construction des étapes ----------
 
   function buildSteps(session, sets, enabled) {
+    const blocks = new Map(); // numéro de bloc -> exercices inclus
+    session.exercises.forEach((ex, i) => {
+      if (!enabled[i]) return;
+      if (!blocks.has(ex.block)) blocks.set(ex.block, []);
+      blocks.get(ex.block).push(ex);
+    });
+
     const work = [];
-    session.exercises.forEach((ex, exIndex) => {
-      if (!enabled[exIndex]) return;
-      const n = ex.fixedSets ? ex.sets : sets;
-      for (let s = 1; s <= n; s++) {
-        const sides = ex.perSide ? ["gauche", "droite"] : [null];
-        sides.forEach((side) => work.push({ kind: "work", ex, exIndex, set: s, totalSets: n, side }));
+    blocks.forEach((exercises, block) => {
+      for (let round = 1; round <= sets; round++) {
+        exercises.forEach((ex) => {
+          let sides = ex.perSide ? ["gauche", "droite"] : [null];
+          // Un côté par tour ; avec un seul tour, on garde les deux côtés.
+          if (ex.alternateSides && sets > 1) sides = [sides[(round - 1) % 2]];
+          sides.forEach((side) => work.push({ kind: "work", ex, block, round, totalRounds: sets, side }));
+        });
       }
     });
 
@@ -187,18 +200,14 @@
       steps.push(w);
       const next = work[k + 1];
       if (!next) return;
-      let duration, label;
-      if (next.exIndex === w.exIndex && next.set === w.set) {
-        duration = SIDE_SWITCH_REST;
-        label = "Change de côté";
-      } else if (next.exIndex === w.exIndex) {
-        duration = SET_REST;
-        label = "Récupération entre les séries";
-      } else {
-        duration = session.rest;
-        label = "Récupération";
+      if (next.block !== w.block) {
+        steps.push({ kind: "rest", duration: session.rest, label: "Récupération avant le bloc suivant", next });
+      } else if (next.round !== w.round) {
+        steps.push({ kind: "rest", duration: session.rest, label: "Récupération entre les tours", next });
+      } else if (next.ex === w.ex) {
+        steps.push({ kind: "rest", duration: SIDE_SWITCH_REST, label: "Change de côté", next });
       }
-      steps.push({ kind: "rest", duration, label, next });
+      // Sinon : exercice suivant du même bloc, enchaîné sans pause.
     });
     return steps;
   }
@@ -207,6 +216,7 @@
 
   function go(view, sessionId) {
     stopTimer();
+    closeSheet();
     if (view !== "run") keepAwake(false);
     state.view = view;
     if (sessionId) state.session = SESSIONS.find((s) => s.id === sessionId) || null;
@@ -232,6 +242,7 @@
     const m = /^#seance-(\w+)$/.exec(location.hash);
     const session = m && SESSIONS.find((s) => s.id.toLowerCase() === m[1].toLowerCase());
     stopTimer();
+    closeSheet();
     keepAwake(false);
     if (session) {
       // On ne reprend pas une séance en cours après un rechargement : retour à la fiche.
@@ -246,234 +257,346 @@
   window.addEventListener("hashchange", fromHash);
   window.addEventListener("popstate", fromHash);
 
-  // ---------- Vues ----------
+  // ---------- Éléments communs ----------
 
-  function viewHome() {
-    const cards = SESSIONS.map((s) => {
-      const last = store.get("last:" + s.id, null);
-      return `
-        <button class="card session-card" data-action="open" data-id="${esc(s.id)}">
-          <span class="tag">${esc(s.day)}</span>
-          <h2>${esc(s.title)} · ${esc(s.subtitle)}</h2>
-          <p class="muted small meta">${esc(s.duration)} · ${s.exercises.length} exercices · ${esc(s.equipment)}</p>
-          ${last ? `<p class="small muted">Dernière séance : ${esc(fmtDate(last))}</p>` : ""}
-        </button>`;
-    }).join("");
-    return `
-      <header class="header">
-        <div class="brand"><img src="icons/logo.svg" alt="" width="44" height="44"><span>Backplate</span></div>
-        <h1>Mes séances de renfo</h1>
-        <p class="muted">Renforcement pour la plongée technique. Choisis ta séance du jour.</p>
-      </header>
-      ${cards}
-      <section class="options small muted">
-        <label><input type="checkbox" data-action="opt" data-key="sound" ${store.get("sound", true) ? "checked" : ""}> Bips sonores pendant les chronos</label>
-        ${
-          "audioSession" in navigator
-            ? `<label><input type="checkbox" data-action="opt" data-key="soundSilent" ${store.get("soundSilent", false) ? "checked" : ""}> Bips même en mode silencieux</label>`
-            : ""
-        }
-        ${isIOS ? `<label><input type="checkbox" data-action="opt" data-key="haptics" ${store.get("haptics", true) ? "checked" : ""}> Retour haptique sur les boutons</label>` : ""}
-      </section>
-      <footer class="small muted version">Backplate · version ${esc(window.APP_VERSION || "?")}</footer>`;
-  }
+  const ICONS = {
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    settings: '<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/>',
+    sound: '<path d="M4 10v4h3.5L12 18V6L7.5 10zM15.5 9.2a4 4 0 010 5.6M18 6.8a7.5 7.5 0 010 10.4"/>',
+    mute: '<path d="M4 10v4h3.5L12 18V6L7.5 10zM16 9.5l5 5M21 9.5l-5 5"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
+  };
+  const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+  const iconBtn = (action, name, label) => `<button class="icon-btn" data-action="${action}" aria-label="${label}">${icon(name)}</button>`;
 
-  // Exemple de l'exercice : deux positions qui alternent (effet GIF), un GIF ou un lecteur YouTube.
-  function mediaHtml(ex) {
+  const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
+  const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+
+  // « 2 × 8 par jambe » → « 8 par jambe » : le nombre de tours est déjà affiché par bloc.
+  const volumeOf = (ex) => ex.volume.replace(/^\d+\s*×\s*/, "").replace(/^[\d–]+$/, "$& répétitions") + (ex.alternateSides && state.sets > 1 ? ", un côté par tour" : "");
+
+  const IMG = "img/exercices/";
+  const posterOf = (m) => {
+    if (m.still) return `${IMG}${m.still}.webp`;
+    if (m.anim) return `${IMG}${m.anim}-poster.${m.ext || "webp"}`;
+    return m.photo || "";
+  };
+  const animOf = (m) => (m.anim ? `${IMG}${m.anim}.${m.ext || "webp"}` : "");
+  const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // L'exemple de l'exercice, sur sa plaque claire. L'image est retournée pour montrer le côté demandé.
+  function stageHtml(ex, side, { video = false } = {}) {
     const m = ex.media;
     if (!m) return "";
-    const alt = `Démonstration : ${esc(ex.name)}`;
-    if (m.frames)
-      return `<figure class="media frames" role="img" aria-label="${alt}">${m.frames
-        .map((src, i) => `<img src="${esc(src)}" alt="" class="f${i}" loading="lazy">`)
-        .join("")}</figure>`;
-    if (m.gif) return `<figure class="media"><img src="${esc(m.gif)}" alt="${alt}" loading="lazy"></figure>`;
-    if (m.youtube) {
-      const id = encodeURIComponent(m.youtube);
-      return `<figure class="media video">
-          <iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1&modestbranding=1"
-            title="${alt}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>
-        </figure>
-        <p class="small"><a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">Ouvrir la vidéo dans YouTube</a></p>`;
-    }
-    return "";
+    const flip = Boolean(side && m.side && m.side !== side);
+    const key = `${ex.name}|${flip}|${video}`;
+    const alt = `Démonstration : ${esc(ex.name)}${side && m.side ? `, ${esc(sideName(ex, side).toLowerCase())}` : ""}`;
+    if (video || (!m.anim && !m.still))
+      return `<div class="stage stage-video" data-key="${esc(key)}">
+          ${m.photo ? `<img src="${esc(m.photo)}" alt="">` : ""}
+          <button class="play" data-action="video" data-id="${esc(m.youtube)}" data-title="${alt}">${icon("play")}<span>Lire la vidéo</span></button>
+        </div>`;
+    const cls = flip ? ' class="flip"' : "";
+    if (m.still) return `<div class="stage" data-key="${esc(key)}"><img${cls} src="${posterOf(m)}" alt="${alt}"><span class="tag">Position à tenir</span></div>`;
+    const playing = !reducedMotion();
+    return `<button class="stage" data-key="${esc(key)}" data-action="anim" data-anim="${animOf(m)}" data-poster="${posterOf(m)}"
+        aria-pressed="${playing}" aria-label="${alt}. Appuie pour ${playing ? "figer" : "lancer"} l'animation.">
+        <img${cls} src="${playing ? animOf(m) : posterOf(m)}" alt=""><span class="tag tag-play">${icon("play")} Animer</span></button>`;
   }
 
-  function videoLink(ex) {
-    return ex.video
-      ? `<a href="${esc(ex.video)}" target="_blank" rel="noopener">▶ Tutoriel détaillé</a>`
-      : `<span class="small muted">Pas de vidéo</span>`;
+  function playVideo(btn) {
+    const id = encodeURIComponent(btn.dataset.id);
+    const f = document.createElement("iframe");
+    f.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1`;
+    f.title = btn.dataset.title;
+    f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    f.allowFullscreen = true;
+    btn.closest(".stage").replaceChildren(f);
+  }
+
+  // Profil de la séance, dessiné comme un profil de plongée : le temps va de gauche à droite,
+  // chaque bloc est un palier, chaque récup une petite remontée.
+  const stepSeconds = (st) => (st.kind === "rest" ? st.duration : st.ex.type === "time" ? st.ex.target : st.ex.est);
+  function profileHtml(steps, at = -1, H = 56) {
+    if (!steps.length) return "";
+    const W = 360;
+    const blocks = [...new Set(steps.filter((s) => s.kind === "work").map((s) => s.block))];
+    const bottom = H - 8;
+    const depth = (b) => bottom - (blocks.indexOf(b) * bottom * 0.54) / Math.max(1, blocks.length - 1);
+    const total = steps.reduce((t, s) => t + stepSeconds(s), 0);
+    const X = (t) => 8 + (t / total) * (W - 16);
+    const pts = [[2, 4]];
+    const starts = [];
+    let t = 0;
+    steps.forEach((s, i) => {
+      const a = X(t);
+      const b = X(t + stepSeconds(s));
+      let y;
+      if (s.kind === "work") y = depth(s.block);
+      // Changement de côté : on reste au palier. Vraie récup : on remonte un peu.
+      else y = s.duration > SIDE_SWITCH_REST ? depth(s.next.block) - bottom * 0.25 : depth(s.next.block);
+      starts[i] = [a, y, pts.length];
+      const r = Math.min(3, (b - a) / 3);
+      pts.push([a + r, y], [b - r, y]);
+      t += stepSeconds(s);
+    });
+    pts.push([W - 2, 4]);
+    const d = (p) => "M" + p.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L");
+    const cur = at >= steps.length ? pts : at >= 0 ? pts.slice(0, starts[at][2] + 1) : null;
+    const [cx, cy] = cur ? cur[cur.length - 1] : [0, 0];
+    const label = at < 0 ? `Profil de la séance : ${plural(blocks.length, "bloc")}` : `Étape ${Math.min(at + 1, steps.length)} sur ${steps.length}`;
+    return `<svg class="profile" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
+        <path class="water" d="${d(pts)}Z"/><path class="line" d="${d(pts)}"/>
+        ${cur ? `<path class="done" d="${d(cur)}"/><circle class="diver" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5"/>` : ""}
+      </svg>`;
+  }
+
+  // ---------- Vues ----------
+
+  // La séance prévue aujourd'hui, sinon la prochaine dans la semaine.
+  function plannedSessions() {
+    const today = new Date();
+    return SESSIONS.map((s) => {
+      const doneToday = new Date(store.get("last:" + s.id, 0)).toDateString() === today.toDateString();
+      const wait = (DAYS.indexOf(s.day.toLowerCase()) - today.getDay() + 7) % 7;
+      return { s, wait: wait === 0 && doneToday ? 7 : wait };
+    }).sort((a, b) => a.wait - b.wait);
+  }
+  const whenLabel = (s, wait) => (wait === 0 ? "Aujourd'hui" : wait === 1 ? `Demain, ${s.day.toLowerCase()}` : s.day);
+  const lastLabel = (s) => {
+    const last = store.get("last:" + s.id, null);
+    return last ? `Dernière fois : ${fmtDate(last)}` : "Pas encore faite";
+  };
+  const defaultSteps = (s) => buildSteps(s, state.sets, enabledFor(s));
+  const minutes = (steps) => Math.round(estimateSeconds(steps) / 60);
+  const coverOf = (s) => s.exercises.find((ex) => ex.media && ex.media.anim) || s.exercises[0];
+
+  function viewHome() {
+    const [first, ...others] = plannedSessions();
+    const steps = defaultSteps(first.s);
+    const s = first.s;
+    return `
+      <header class="bar">
+        <div class="brand"><img src="icons/logo.svg" alt="" width="36" height="36">Backplate</div>
+        ${iconBtn("settings", "settings", "Réglages")}
+      </header>
+      <section class="next" aria-labelledby="next-title">
+        ${stageHtml(coverOf(s))}
+        <p class="when">${esc(whenLabel(s, first.wait))}</p>
+        <h1 id="next-title">${esc(s.title)}</h1>
+        <p class="lead">${esc(s.subtitle)}</p>
+        ${profileHtml(steps)}
+        <p class="facts">${minutes(steps)} min, ${plural(new Set(steps.filter((x) => x.ex).map((x) => x.ex)).size, "exercice")}. ${esc(s.equipment)}.</p>
+        <div class="pair">
+          <button class="btn" data-action="start-now" data-id="${esc(s.id)}">Commencer</button>
+          <button class="btn secondary" data-action="open" data-id="${esc(s.id)}">Voir la séance</button>
+        </div>
+      </section>
+      ${others
+        .map(
+          (o) => `
+        <button class="other" data-action="open" data-id="${esc(o.s.id)}">
+          <img src="${posterOf(coverOf(o.s).media)}" alt="" width="96" height="72">
+          <span><strong>${esc(o.s.title)}</strong><span>${esc(o.s.subtitle)}</span>
+          <small>${esc(whenLabel(o.s, o.wait))}. ${esc(lastLabel(o.s))}</small></span>
+        </button>`,
+        )
+        .join("")}`;
   }
 
   function viewSession() {
     const s = state.session;
     const steps = buildSteps(s, state.sets, state.enabled);
-    const estSec = estimateSeconds(steps);
-    const list = s.exercises.map((ex, i) => {
+    const row = (ex, i) => {
       const on = state.enabled[i];
-      const vol = ex.fixedSets ? ex.volume : ex.volume.replace(/^\d+\s*×\s*/, `${state.sets} × `);
       return `
-        <article class="card ex ${on ? "" : "off"}">
-          <div class="num">${i + 1}</div>
-          <div class="top">
-            <h2>${esc(ex.name)}</h2>
-          </div>
-          <div>
-            <p class="vol">${esc(vol)}</p>
-            <p>${esc(ex.description)}</p>
-            ${ex.adapt ? `<p class="adapt">Adaptation : ${esc(ex.adapt)}</p>` : ""}
-            ${mediaHtml(ex)}
-            <div class="actions">
-              ${videoLink(ex)}
-              <label><input type="checkbox" data-action="toggle" data-i="${i}" ${on ? "checked" : ""}> Inclure</label>
-            </div>
-          </div>
-        </article>`;
-    }).join("");
-
+        <li class="ex ${on ? "" : "off"}">
+          <button class="ex-open" data-action="detail" data-i="${i}" aria-label="${esc(ex.name)}, ${esc(volumeOf(ex))}. Voir l'exemple">
+            <img src="${posterOf(ex.media)}" alt="" width="96" height="72" loading="lazy">
+            <span><strong>${esc(ex.name)}</strong><span>${esc(volumeOf(ex))}</span></span>
+          </button>
+          <label class="tick"><input type="checkbox" data-action="toggle" data-i="${i}" ${on ? "checked" : ""} aria-label="Inclure ${esc(ex.name)}"><span>${icon("check")}</span></label>
+        </li>`;
+    };
+    const blocks = [...new Set(s.exercises.map((ex) => ex.block))];
     return `
-      <button class="back" data-action="home">← Séances</button>
-      <header class="header">
-        <h1>${esc(s.title)} · ${esc(s.subtitle)}</h1>
-        <p class="muted">${esc(s.goal)}</p>
-      </header>
-      <section>
-        <p class="small muted">Nombre de séries</p>
-        <div class="sets-picker" role="group" aria-label="Nombre de séries">
-          ${[1, 2, 3]
-            .map((n) => `<button data-action="sets" data-n="${n}" aria-pressed="${state.sets === n}">${n} série${n > 1 ? "s" : ""}</button>`)
-            .join("")}
+      <header class="bar">${iconBtn("home", "back", "Retour aux séances")}</header>
+      <h1>${esc(s.title)}</h1>
+      <p class="lead">${esc(s.subtitle)}</p>
+      <p class="goal">${esc(s.goal)}</p>
+      ${profileHtml(steps)}
+      <div class="rounds">
+        <span id="rounds-label">Tours par bloc</span>
+        <div class="seg" role="group" aria-labelledby="rounds-label">
+          ${[1, 2].map((n) => `<button data-action="sets" data-n="${n}" aria-pressed="${state.sets === n}">${n}</button>`).join("")}
         </div>
-        <p class="small muted" style="margin:-8px 0 16px">Semaines 1 à 4 : 2 séries. À partir de la semaine 5 : 3 séries.</p>
-      </section>
-      ${list}
-      <div class="sticky-start">
-        <button class="btn block big" data-action="start" ${steps.length ? "" : "disabled"}>
-          Lancer la séance · ≈ ${Math.round(estSec / 60)} min
-        </button>
+      </div>
+      <details class="plan"><summary>Progression sur le plan</summary><ul>${window.PROGRESSION.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></details>
+      ${blocks
+        .map(
+          (b) => `
+        <section class="block">
+          <h2>Bloc ${b}</h2><p>${plural(state.sets, "tour")}, ${s.rest} s de repos après chaque tour</p>
+          <ul>${s.exercises.map((ex, i) => (ex.block === b ? row(ex, i) : "")).join("")}</ul>
+        </section>`,
+        )
+        .join("")}
+      <div class="dock">
+        <button class="btn" data-action="start" ${steps.length ? "" : "disabled"}>${steps.length ? `Commencer, ${minutes(steps)} min` : "Coche au moins un exercice"}</button>
       </div>`;
   }
 
   function estimateSeconds(steps) {
-    // Estimation grossière : 40 s pour un exercice en répétitions.
-    return steps.reduce((t, st) => {
+    return steps.reduce((t, st, i) => {
       if (st.kind === "rest") return t + st.duration;
-      return t + (st.ex.type === "time" ? st.ex.target : 40);
+      const chained = i > 0 && steps[i - 1].kind === "work";
+      return t + stepSeconds(st) + (chained ? CHANGE_ESTIMATE : 0);
     }, 0);
   }
 
-  function ringHtml(remaining, total) {
-    const r = 54;
-    const c = 2 * Math.PI * r;
-    const frac = total > 0 ? remaining / total : 0;
-    return `
-      <div class="ring">
-        <svg viewBox="0 0 120 120" aria-hidden="true">
-          <circle class="track" cx="60" cy="60" r="${r}" fill="none" stroke-width="8"/>
-          <circle class="bar" cx="60" cy="60" r="${r}" fill="none" stroke-width="8" stroke-linecap="round"
-            stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - frac)}"/>
-        </svg>
-        <div class="timer" id="timer">${fmtTime(remaining)}</div>
-      </div>`;
-  }
+  const gaugeHtml = (remaining, total) => `
+    <div class="count" id="timer" role="timer">${fmtTime(remaining)}</div>
+    <div class="gauge"><i id="gauge" style="transform:scaleX(${total > 0 ? remaining / total : 0})"></i></div>`;
 
-  function describeWork(st) {
-    const parts = [];
-    if (st.totalSets > 1) parts.push(`Série ${st.set}/${st.totalSets}`);
-    if (st.side) parts.push(sideName(st.ex, st.side));
-    return parts.join(" · ");
-  }
+  const targetText = (ex) => (ex.type === "time" ? `${fmtTime(ex.target)}${ex.target < 60 ? " s" : " min"}` : ex.target);
 
   function viewRun() {
     const st = state.steps[state.i];
-    const workSteps = state.steps.filter((x) => x.kind === "work");
-    const doneWork = state.steps.slice(0, state.i).filter((x) => x.kind === "work").length;
-    const pct = Math.round((doneWork / workSteps.length) * 100);
     const t = state.timer;
+    const rest = st.kind === "rest";
+    const w = rest ? st.next : st; // l'exercice montré : le suivant pendant la récup
+    const ex = w.ex;
+    const timed = ex.type === "time";
+    const ready = !rest && t && t.phase === "ready";
 
-    let body, controls;
-    if (st.kind === "rest") {
-      const n = st.next;
-      body = `
-        <p class="phase">${esc(st.label)}</p>
-        ${ringHtml(t ? t.remaining : st.duration, t ? t.total : st.duration)}
-        <p class="next-up">Ensuite</p>
-        <h1 style="font-size:1.5rem">${esc(n.ex.name)}</h1>
-        <p class="muted">${esc(describeWork(n))}${n.ex.type === "time" ? ` · ${fmtTime(n.ex.target)} s` : ` · ${esc(n.ex.target)}`}</p>
-        ${n.ex !== (state.steps[state.i - 1] || {}).ex ? mediaHtml(n.ex) : ""}`;
-      controls = `
-        <div class="row">
-          <button class="btn secondary" data-action="add15">+15 s</button>
-          <button class="btn" data-action="next">Passer</button>
-        </div>`;
+    let info, main;
+    if (rest) {
+      info = `
+        <p class="now">${esc(st.label)}</p>
+        ${gaugeHtml(t ? t.remaining : st.duration, t ? t.total : st.duration)}
+        <div class="upcoming"><h1>${esc(ex.name)}</h1>
+        <p class="target">${w.side ? `<b class="side">${esc(sideName(ex, w.side))}</b>, ` : ""}${esc(targetText(ex))}</p></div>`;
+      main = `<div class="pair"><button class="btn secondary" data-action="add15">+15 s</button><button class="btn" data-action="next">Passer</button></div>`;
     } else {
-      const ex = st.ex;
-      const sub = describeWork(st);
-      let center;
-      if (ex.type === "time") {
-        const ready = t && t.phase === "ready";
-        center = ready
-          ? `<p class="phase">Prêt…</p>${ringHtml(t.remaining, t.total)}`
-          : ringHtml(t ? t.remaining : ex.target, t ? t.total : ex.target);
-      } else {
-        center = `<p class="target">${esc(ex.target)}</p>`;
-      }
-      body = `
-        <p class="phase">Exercice ${ex ? state.session.exercises.indexOf(ex) + 1 : ""}${sub ? " · " + esc(sub) : ""}</p>
+      info = `
         <h1>${esc(ex.name)}</h1>
-        ${center}
-        ${mediaHtml(ex)}
-        <p class="desc">${esc(ex.description)}</p>
-        <p>${videoLink(ex)}</p>`;
-
-      if (ex.type === "time") {
-        let main;
-        if (!t) main = `<button class="btn big" data-action="timer-start">▶ Démarrer le chrono</button>`;
-        else if (t.running) main = `<button class="btn big secondary" data-action="timer-pause">❚❚ Pause</button>`;
-        else main = `<button class="btn big" data-action="timer-resume">▶ Reprendre</button>`;
-        controls = `
-          ${main}
-          <div class="row">
-            <button class="btn ghost" data-action="prev" ${state.i === 0 ? "disabled" : ""}>← Précédent</button>
-            <button class="btn ghost" data-action="next">Passer →</button>
-          </div>`;
-      } else {
-        controls = `
-          <button class="btn big" data-action="next">✓ Fait, suivant</button>
-          <div class="row">
-            <button class="btn ghost" data-action="prev" ${state.i === 0 ? "disabled" : ""}>← Précédent</button>
-          </div>`;
+        ${w.side ? `<p class="target"><b class="side">${esc(sideName(ex, w.side))}</b></p>` : ""}
+        ${
+          timed
+            ? `${ready ? `<p class="now">Place-toi, ça part dans</p>` : ""}${gaugeHtml(t ? t.remaining : ex.target, t ? t.total : ex.target)}`
+            : `<p class="goal-reps">${esc(ex.target)}</p>`
+        }
+        <p class="desc">${esc(ex.description)}</p>`;
+      const prev = `<button class="btn secondary" data-action="prev" ${state.i === 0 ? "disabled" : ""}>Précédent</button>`;
+      if (!timed) main = `<div class="acts two">${prev}<button class="btn" data-action="next">C'est fait</button></div>`;
+      else {
+        const [action, label] = !t ? ["timer-start", "Démarrer"] : t.running ? ["timer-pause", "Pause"] : ["timer-resume", "Reprendre"];
+        main = `<div class="acts three">${prev}<button class="btn" data-action="${action}">${label}</button><button class="btn secondary" data-action="next">Passer</button></div>`;
       }
     }
 
     return `
-      <section class="run ${st.kind === "rest" ? "resting" : ""}">
-        <div class="run-top">
-          <button class="back" data-action="quit">✕ Quitter</button>
-          <span class="small muted">${doneWork}/${workSteps.length}</span>
-        </div>
-        <div class="progress"><div style="width:${pct}%"></div></div>
-        ${wakeHtml()}
-        <div class="run-body">${body}</div>
-        <div class="run-controls">${controls}</div>
+      <section class="run ${rest ? "resting" : ""}">
+        <header class="bar">
+          <button class="icon-btn quit" data-action="quit" aria-label="Quitter la séance">${icon("close")}</button>
+          <p>Bloc ${w.block}${w.totalRounds > 1 ? `, tour ${w.round} sur ${w.totalRounds}` : ""}</p>
+          ${iconBtn("mute", store.get("sound", true) ? "sound" : "mute", store.get("sound", true) ? "Couper les bips" : "Activer les bips")}
+        </header>
+        ${profileHtml(state.steps, state.i, 36)}
+        ${state.i === 0 ? wakeHtml() : ""}
+        <div class="show">${stageHtml(ex, w.side)}
+          <button class="more" data-action="detail" data-i="${state.session.exercises.indexOf(ex)}" data-side="${esc(w.side || "")}">Détails</button></div>
+        <div class="info">${info}</div>
+        <div class="dock">${main}</div>
       </section>`;
   }
 
   function viewDone() {
     const s = state.session;
+    const min = Math.max(1, Math.round((Date.now() - state.startedAt) / 60000));
+    const next = plannedSessions()[0];
     return `
       <section class="done-screen">
-        <div class="big-emoji">💪</div>
-        <h1>Séance terminée !</h1>
-        <p class="muted">${esc(s.title)} · ${esc(s.subtitle)}</p>
-        <button class="btn block" data-action="home">Retour aux séances</button>
+        ${profileHtml(state.steps, state.steps.length)}
+        <h1>Séance terminée</h1>
+        <p class="lead">${esc(s.title)}, ${min} min.</p>
+        <p class="goal">Prochaine séance : ${esc(next.s.title)}, ${esc(next.s.day.toLowerCase())}.</p>
+        <button class="btn" data-action="home">Retour aux séances</button>
       </section>`;
   }
 
+  // ---------- Panneaux (fiche d'un exercice, réglages) ----------
+
+  const sheet = document.getElementById("sheet");
+  function openSheet(html) {
+    sheet.innerHTML = `<div class="sheet-in"><header class="bar">${iconBtn("sheet-close", "close", "Fermer")}</header>${html}</div>`;
+    if (!sheet.open) sheet.showModal();
+    sheet.scrollTop = 0;
+    addHaptics(sheet);
+  }
+  const closeSheet = () => sheet.open && sheet.close();
+  // Vidé à la fermeture, pour arrêter une vidéo en cours.
+  sheet.addEventListener("close", () => (sheet.innerHTML = ""));
+
+  function exerciseSheet(ex, side) {
+    const m = ex.media || {};
+    const both = m.youtube && (m.anim || m.still);
+    openSheet(`
+      <div id="sheet-stage">${stageHtml(ex, side)}</div>
+      ${
+        both
+          ? `<div class="seg wide" role="group" aria-label="Type d'exemple">
+              <button data-action="example" data-kind="anim" aria-pressed="true">${m.still ? "Position" : "Animation"}</button>
+              <button data-action="example" data-kind="video" aria-pressed="false">Vidéo</button></div>`
+          : ""
+      }
+      <h2>${esc(ex.name)}</h2>
+      <p class="goal-reps">${esc(volumeOf(ex))}</p>
+      <p>${esc(ex.description)}</p>
+      ${ex.adapt ? `<p class="note"><strong>Adapter</strong>${esc(ex.adapt)}</p>` : ""}
+      ${ex.muscles ? `<p class="note muscles"><strong>Muscles</strong>${esc(ex.muscles)}</p>` : ""}
+      ${ex.video ? `<p><a href="${esc(ex.video)}" target="_blank" rel="noopener">Tutoriel détaillé (site externe)</a></p>` : ""}`);
+    sheet.dataset.i = SESSIONS.flatMap((s) => s.exercises).indexOf(ex);
+    sheet.dataset.side = side || "";
+  }
+
+  function settingsSheet() {
+    const opt = (key, fallback, label) =>
+      `<label class="opt"><span>${label}</span><input type="checkbox" data-action="opt" data-key="${key}" ${store.get(key, fallback) ? "checked" : ""}></label>`;
+    openSheet(`
+      <h2>Réglages</h2>
+      ${opt("sound", true, "Bips pendant les chronos")}
+      ${"audioSession" in navigator ? opt("soundSilent", false, "Bips même en mode silencieux") : ""}
+      ${isIOS ? opt("haptics", true, "Retour haptique sur les boutons") : ""}
+      <h3>Crédits des animations</h3>
+      <p class="credits">Corps 3D : gym-week, <a href="https://github.com/yupipi93/open-exercises-3d" target="_blank" rel="noopener">open-exercises-3d</a>, d'après Z-Anatomy (Gauthier Kervyn) et BodyParts3D, © The Database Center for Life Science. Images interpolées, recadrées et animées pour Backplate, sous licence <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>
+      <p class="credits">Dead bug : © 2026 Robin Jüngerich, <a href="https://github.com/RobinJue/free-exercise-animations" target="_blank" rel="noopener">Exercise Animations</a>, couleurs modifiées, <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+      <p class="credits">Version ${esc(window.APP_VERSION || "?")}</p>`);
+  }
+
+  // ---------- Affichage ----------
+
   function render() {
     const views = { home: viewHome, session: viewSession, run: viewRun, done: viewDone };
+    const old = app.querySelector(".run .stage");
     app.innerHTML = (views[state.view] || viewHome)();
+    document.body.dataset.view = state.view;
+    document.body.classList.toggle("is-rest", state.view === "run" && state.steps[state.i].kind === "rest");
+    // Même exemple qu'avant (pause, passage de la récup à l'exercice) : on garde l'élément,
+    // pour que l'animation continue au lieu de repartir du début.
+    const fresh = app.querySelector(".run .stage");
+    if (old && fresh && old.dataset.key === fresh.dataset.key) fresh.replaceWith(old);
     addHaptics(app);
+    if (state.view === "run") preloadNext();
+  }
+
+  // Charge d'avance l'animation de l'exercice suivant.
+  function preloadNext() {
+    const cur = state.steps[state.i];
+    const nextWork = state.steps.slice(state.i + 1).find((s) => s.kind === "work" && s.ex !== (cur.ex || cur.next.ex));
+    if (nextWork && nextWork.ex.media) new Image().src = animOf(nextWork.ex.media) || posterOf(nextWork.ex.media);
   }
 
   // Mise à jour légère du chrono, sans tout redessiner.
@@ -481,12 +604,10 @@
     const t = state.timer;
     const el = document.getElementById("timer");
     if (!t || !el) return render();
-    el.textContent = fmtTime(t.remaining);
-    const bar = app.querySelector(".ring .bar");
-    if (bar) {
-      const c = parseFloat(bar.getAttribute("stroke-dasharray"));
-      bar.setAttribute("stroke-dashoffset", String(c * (1 - t.remaining / t.total)));
-    }
+    const text = fmtTime(t.remaining);
+    if (el.textContent !== text) el.textContent = text;
+    const bar = document.getElementById("gauge");
+    if (bar) bar.style.transform = `scaleX(${Math.max(0, t.remaining / t.total)})`;
   }
 
   // ---------- Chrono ----------
@@ -538,6 +659,9 @@
     beep(990, 0.4);
     vibrate([200, 100, 200]);
     next();
+    // La récup a déjà servi de décompte : le chrono suivant part tout de suite.
+    // Entre deux exercices du bloc, il n'y a pas de récup : court décompte pour se placer.
+    autoStart(st.kind === "rest" ? 0 : CHAIN_READY);
   }
 
   // ---------- Déroulé ----------
@@ -547,6 +671,7 @@
     store.set("sets", state.sets);
     state.steps = buildSteps(state.session, state.sets, state.enabled);
     state.i = 0;
+    state.startedAt = Date.now();
     go("run");
     keepAwake(true);
     enterStep();
@@ -557,6 +682,14 @@
     const st = state.steps[state.i];
     if (st.kind === "rest") startTimer(st.duration);
     else render();
+  }
+
+  // Après une récup ou un autre exercice du bloc, lance le chrono de l'exercice (s'il en a un) sans attendre d'appui.
+  function autoStart(ready) {
+    const st = state.steps[state.i];
+    if (state.view !== "run" || st.kind !== "work" || st.ex.type !== "time") return;
+    if (ready > 0) startTimer(ready, "ready");
+    else startTimer(st.ex.target, "go");
   }
 
   function next() {
@@ -581,7 +714,7 @@
 
   // ---------- Événements ----------
 
-  app.addEventListener("click", (e) => {
+  const onClick = (e) => {
     const el = e.target.closest("[data-action]");
     if (!el || el.tagName === "INPUT") return;
     const a = el.dataset.action;
@@ -606,18 +739,23 @@
         if (el.dataset.armed) go("session", state.session.id);
         else {
           el.dataset.armed = "1";
-          el.textContent = "Appuie encore pour quitter";
+          el.textContent = "Quitter ?";
           setTimeout(() => {
             if (el.isConnected) {
               delete el.dataset.armed;
-              el.textContent = "✕ Quitter";
+              el.innerHTML = icon("close");
+              addHaptics(app);
             }
           }, 3000);
         }
         break;
-      case "next":
+      case "next": {
+        // Récup passée : court décompte pour se placer, jamais plus long que la récup restante.
+        const ready = state.steps[state.i].kind === "rest" && t ? Math.min(GET_READY, t.remaining) : CHAIN_READY;
         next();
+        autoStart(ready);
         break;
+      }
       case "prev":
         prev();
         break;
@@ -647,20 +785,68 @@
           renderTimer();
         }
         break;
+      case "start-now":
+        // Depuis l'accueil : la séance passe par sa fiche, pour que « Quitter » y revienne.
+        go("session", el.dataset.id);
+        startRun();
+        break;
+      case "detail":
+        exerciseSheet(state.session.exercises[Number(el.dataset.i)], el.dataset.side || null);
+        break;
+      case "example": {
+        const ex = SESSIONS.flatMap((s) => s.exercises)[Number(sheet.dataset.i)];
+        document.getElementById("sheet-stage").innerHTML = stageHtml(ex, sheet.dataset.side || null, { video: el.dataset.kind === "video" });
+        el.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === el)));
+        break;
+      }
+      case "video":
+        playVideo(el);
+        break;
+      case "anim": {
+        const on = el.getAttribute("aria-pressed") !== "true";
+        el.setAttribute("aria-pressed", String(on));
+        el.querySelector("img").src = on ? el.dataset.anim : el.dataset.poster;
+        break;
+      }
+      case "mute": {
+        const on = !store.get("sound", true);
+        store.set("sound", on);
+        if (on) unlockAudio();
+        el.outerHTML = iconBtn("mute", on ? "sound" : "mute", on ? "Couper les bips" : "Activer les bips");
+        addHaptics(app);
+        break;
+      }
+      case "settings":
+        settingsSheet();
+        break;
+      case "sheet-close":
+        closeSheet();
+        break;
     }
-  });
+  };
+  app.addEventListener("click", onClick);
+  sheet.addEventListener("click", (e) => (e.target === sheet ? closeSheet() : onClick(e)));
 
-  app.addEventListener("change", (e) => {
+  const onChange = (e) => {
     const el = e.target;
     if (el.dataset.action === "toggle") {
-      state.enabled[Number(el.dataset.i)] = el.checked;
-      store.set("enabled:" + state.session.id, state.enabled);
+      const exercises = state.session.exercises;
+      const i = Number(el.dataset.i);
+      state.enabled[i] = el.checked;
+      const choice = exercises[i].choice;
+      if (el.checked && choice)
+        exercises.forEach((ex, k) => {
+          if (k !== i && ex.choice === choice) state.enabled[k] = false;
+        });
+      store.set("included:" + state.session.id, Object.fromEntries(exercises.map((ex, k) => [ex.name, state.enabled[k]])));
       render();
     } else if (el.dataset.action === "opt") {
       store.set(el.dataset.key, el.checked);
       if (el.dataset.key === "soundSilent") applyAudioSession();
     }
-  });
+  };
+  app.addEventListener("change", onChange);
+  sheet.addEventListener("change", onChange);
 
   fromHash();
 })();

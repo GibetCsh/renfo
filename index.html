@@ -12,11 +12,13 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
   <title>Backplate</title>
-  <meta name="claude:search" content="Backplate, application mobile pour faire ses séances de renforcement musculaire. On choisit une séance, on voit les exercices avec répétitions, durée, description et lien vers une démo, puis on lance un mode guidé avec chrono et récupérations. Ressemble à une appli de minuteur d'entraînement.">
+  <meta name="claude:search" content="Backplate, application mobile pour faire ses séances de renforcement musculaire. On choisit une séance, on voit les exercices avec répétitions, durée, description et démonstration animée, puis on lance un mode guidé avec chrono et récupérations. Ressemble à une appli de minuteur d'entraînement.">
+  <link rel="preload" href="fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main id="app" aria-live="polite"></main>
+  <main id="app"></main>
+  <dialog id="sheet" aria-label="Détails"></dialog>
   <script src="version.js"></script>
   <script src="data.js"></script>
   <script src="app.js"></script>
