@@ -5,11 +5,11 @@
 Petite webapp (HTML/CSS/JS, sans dépendance ni build) pour faire ses séances de renforcement sur téléphone.
 
 - **Choisir sa séance** : Renfo A (tronc, épaules, portage) ou Renfo B (jambes, hanches, palmage).
-- **Fiche de séance** : exercices avec volume, description, adaptations, un exemple intégré (animation ou vidéo) et un lien vers un tutoriel détaillé. Choix du nombre de séries (1, 2 ou 3) et des exercices à inclure (le clamshell est une alternative décochée par défaut).
-- **Mode séance** : l'appli enchaîne les exercices série par série et côté par côté.
-  - Exercice chronométré : le chrono part tout seul à la fin de la récup (ou après un décompte de 3 s si on passe la récup), bips et vibration à la fin. Pour le premier exercice ou après un retour en arrière : bouton « Démarrer » et décompte de 3 s.
+- **Fiche de séance** : exercices avec volume, description, adaptations, un exemple intégré (animation ou vidéo) et un lien vers un tutoriel détaillé. Choix du nombre de tours par bloc (1 ou 2) et des exercices à inclure (le clamshell remplace la marche latérale quand on le coche).
+- **Mode séance** : l'appli déroule des blocs de 2 exercices enchaînés sans pause, tour par tour et côté par côté.
+  - Exercice chronométré : le chrono part tout seul à la fin de la récup (ou après un décompte de 3 s si on passe la récup, ou de 5 s s'il suit un autre exercice du bloc), bips et vibration à la fin. Pour le premier exercice ou après un retour en arrière : bouton « Démarrer » et décompte de 3 s.
   - Exercice en répétitions : bouton « Fait, suivant ».
-  - Récupération automatique entre les étapes (10 s pour changer de côté, 30 s entre séries, 40 s entre exercices), avec « +15 s » et « Passer ».
+  - Récupération automatique entre les étapes (10 s pour changer de côté, 30 s après chaque tour), avec « +15 s » et « Passer ».
   - L'écran reste allumé pendant la séance (si le navigateur le permet).
 
 ## Lancer

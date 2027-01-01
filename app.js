@@ -5,8 +5,10 @@
   const app = document.getElementById("app");
 
   const SIDE_SWITCH_REST = 10; // s, entre côté gauche et côté droit
-  const SET_REST = 30; // s, entre deux séries du même exercice
   const GET_READY = 3; // s, décompte avant un chrono lancé à la main ou après une récup passée
+  const CHAIN_READY = 5; // s, décompte pour se placer quand un chrono suit un autre exercice du bloc
+  const CHANGE_ESTIMATE = 10; // s, temps compté pour changer d'exercice (durée estimée seulement)
+  const MAX_ROUNDS = 2;
 
   // ---------- Stockage local ----------
 
@@ -157,7 +159,7 @@
   const state = {
     view: "home", // home | session | run | done
     session: null,
-    sets: store.get("sets", 2),
+    sets: Math.min(MAX_ROUNDS, store.get("sets", MAX_ROUNDS)), // tours par bloc
     enabled: {}, // index d'exercice -> bool
     steps: [],
     i: 0,
@@ -165,20 +167,30 @@
   };
 
   function enabledFor(session) {
-    const saved = store.get("enabled:" + session.id, null);
-    return session.exercises.map((ex, i) => (saved && i in saved ? saved[i] : !ex.optional));
+    // Enregistré par nom, pour survivre à un changement d'ordre des exercices.
+    const saved = store.get("included:" + session.id, {});
+    return session.exercises.map((ex) => saved[ex.name] ?? !ex.optional);
   }
 
   // ---------- Construction des étapes ----------
 
   function buildSteps(session, sets, enabled) {
+    const blocks = new Map(); // numéro de bloc -> exercices inclus
+    session.exercises.forEach((ex, i) => {
+      if (!enabled[i]) return;
+      if (!blocks.has(ex.block)) blocks.set(ex.block, []);
+      blocks.get(ex.block).push(ex);
+    });
+
     const work = [];
-    session.exercises.forEach((ex, exIndex) => {
-      if (!enabled[exIndex]) return;
-      const n = ex.fixedSets ? ex.sets : sets;
-      for (let s = 1; s <= n; s++) {
-        const sides = ex.perSide ? ["gauche", "droite"] : [null];
-        sides.forEach((side) => work.push({ kind: "work", ex, exIndex, set: s, totalSets: n, side }));
+    blocks.forEach((exercises, block) => {
+      for (let round = 1; round <= sets; round++) {
+        exercises.forEach((ex) => {
+          let sides = ex.perSide ? ["gauche", "droite"] : [null];
+          // Un côté par tour ; avec un seul tour, on garde les deux côtés.
+          if (ex.alternateSides && sets > 1) sides = [sides[(round - 1) % 2]];
+          sides.forEach((side) => work.push({ kind: "work", ex, block, round, totalRounds: sets, side }));
+        });
       }
     });
 
@@ -187,18 +199,14 @@
       steps.push(w);
       const next = work[k + 1];
       if (!next) return;
-      let duration, label;
-      if (next.exIndex === w.exIndex && next.set === w.set) {
-        duration = SIDE_SWITCH_REST;
-        label = "Change de côté";
-      } else if (next.exIndex === w.exIndex) {
-        duration = SET_REST;
-        label = "Récupération entre les séries";
-      } else {
-        duration = session.rest;
-        label = "Récupération";
+      if (next.block !== w.block) {
+        steps.push({ kind: "rest", duration: session.rest, label: "Récupération avant le bloc suivant", next });
+      } else if (next.round !== w.round) {
+        steps.push({ kind: "rest", duration: session.rest, label: "Récupération entre les tours", next });
+      } else if (next.ex === w.ex) {
+        steps.push({ kind: "rest", duration: SIDE_SWITCH_REST, label: "Change de côté", next });
       }
-      steps.push({ kind: "rest", duration, label, next });
+      // Sinon : exercice suivant du même bloc, enchaîné sans pause.
     });
     return steps;
   }
@@ -255,7 +263,7 @@
         <button class="card session-card" data-action="open" data-id="${esc(s.id)}">
           <span class="tag">${esc(s.day)}</span>
           <h2>${esc(s.title)} · ${esc(s.subtitle)}</h2>
-          <p class="muted small meta">${esc(s.duration)} · ${s.exercises.length} exercices · ${esc(s.equipment)}</p>
+          <p class="muted small meta">${esc(s.duration)} · ${s.exercises.filter((ex) => !ex.optional).length} exercices · ${esc(s.equipment)}</p>
           ${last ? `<p class="small muted">Dernière séance : ${esc(fmtDate(last))}</p>` : ""}
         </button>`;
     }).join("");
@@ -311,8 +319,11 @@
     const estSec = estimateSeconds(steps);
     const list = s.exercises.map((ex, i) => {
       const on = state.enabled[i];
-      const vol = ex.fixedSets ? ex.volume : ex.volume.replace(/^\d+\s*×\s*/, `${state.sets} × `);
+      let vol = ex.volume.replace(/^\d+\s*×\s*/, `${state.sets} × `);
+      if (ex.alternateSides && state.sets > 1) vol += ", un côté par tour";
+      const newBlock = i === 0 || s.exercises[i - 1].block !== ex.block;
       return `
+        ${newBlock ? `<h2 class="block-title">Bloc ${ex.block} <span class="small muted">· ${state.sets} tour${state.sets > 1 ? "s" : ""}, ${s.rest} s de repos après chaque tour</span></h2>` : ""}
         <article class="card ex ${on ? "" : "off"}">
           <div class="num">${i + 1}</div>
           <div class="top">
@@ -338,13 +349,13 @@
         <p class="muted">${esc(s.goal)}</p>
       </header>
       <section>
-        <p class="small muted">Nombre de séries</p>
-        <div class="sets-picker" role="group" aria-label="Nombre de séries">
-          ${[1, 2, 3]
-            .map((n) => `<button data-action="sets" data-n="${n}" aria-pressed="${state.sets === n}">${n} série${n > 1 ? "s" : ""}</button>`)
+        <p class="small muted">Nombre de tours par bloc</p>
+        <div class="sets-picker" role="group" aria-label="Nombre de tours par bloc">
+          ${[1, 2]
+            .map((n) => `<button data-action="sets" data-n="${n}" aria-pressed="${state.sets === n}">${n} tour${n > 1 ? "s" : ""}</button>`)
             .join("")}
         </div>
-        <p class="small muted" style="margin:-8px 0 16px">Semaines 1 à 4 : 2 séries. À partir de la semaine 5 : 3 séries.</p>
+        <ul class="progression small muted">${window.PROGRESSION.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>
       </section>
       ${list}
       <div class="sticky-start">
@@ -355,10 +366,10 @@
   }
 
   function estimateSeconds(steps) {
-    // Estimation grossière : 40 s pour un exercice en répétitions.
-    return steps.reduce((t, st) => {
+    return steps.reduce((t, st, i) => {
       if (st.kind === "rest") return t + st.duration;
-      return t + (st.ex.type === "time" ? st.ex.target : 40);
+      const chained = i > 0 && steps[i - 1].kind === "work";
+      return t + (st.ex.type === "time" ? st.ex.target : st.ex.est) + (chained ? CHANGE_ESTIMATE : 0);
     }, 0);
   }
 
@@ -379,7 +390,7 @@
 
   function describeWork(st) {
     const parts = [];
-    if (st.totalSets > 1) parts.push(`Série ${st.set}/${st.totalSets}`);
+    if (st.totalRounds > 1) parts.push(`Tour ${st.round}/${st.totalRounds}`);
     if (st.side) parts.push(sideName(st.ex, st.side));
     return parts.join(" · ");
   }
@@ -419,7 +430,7 @@
         center = `<p class="target">${esc(ex.target)}</p>`;
       }
       body = `
-        <p class="phase">Exercice ${ex ? state.session.exercises.indexOf(ex) + 1 : ""}${sub ? " · " + esc(sub) : ""}</p>
+        <p class="phase">Bloc ${st.block}${sub ? " · " + esc(sub) : ""}</p>
         <h1>${esc(ex.name)}</h1>
         ${center}
         ${mediaHtml(ex)}
@@ -539,7 +550,8 @@
     vibrate([200, 100, 200]);
     next();
     // La récup a déjà servi de décompte : le chrono suivant part tout de suite.
-    if (st.kind === "rest") autoStart(0);
+    // Entre deux exercices du bloc, il n'y a pas de récup : court décompte pour se placer.
+    autoStart(st.kind === "rest" ? 0 : CHAIN_READY);
   }
 
   // ---------- Déroulé ----------
@@ -561,10 +573,10 @@
     else render();
   }
 
-  // Après une récup, lance le chrono de l'exercice (s'il en a un) sans attendre d'appui.
+  // Après une récup ou un autre exercice du bloc, lance le chrono de l'exercice (s'il en a un) sans attendre d'appui.
   function autoStart(ready) {
     const st = state.steps[state.i];
-    if (st.kind !== "work" || st.ex.type !== "time") return;
+    if (state.view !== "run" || st.kind !== "work" || st.ex.type !== "time") return;
     if (ready > 0) startTimer(ready, "ready");
     else startTimer(st.ex.target, "go");
   }
@@ -627,9 +639,9 @@
         break;
       case "next": {
         // Récup passée : court décompte pour se placer, jamais plus long que la récup restante.
-        const skippedRest = state.steps[state.i].kind === "rest" && t;
+        const ready = state.steps[state.i].kind === "rest" && t ? Math.min(GET_READY, t.remaining) : CHAIN_READY;
         next();
-        if (skippedRest) autoStart(Math.min(GET_READY, t.remaining));
+        autoStart(ready);
         break;
       }
       case "prev":
@@ -667,8 +679,15 @@
   app.addEventListener("change", (e) => {
     const el = e.target;
     if (el.dataset.action === "toggle") {
-      state.enabled[Number(el.dataset.i)] = el.checked;
-      store.set("enabled:" + state.session.id, state.enabled);
+      const exercises = state.session.exercises;
+      const i = Number(el.dataset.i);
+      state.enabled[i] = el.checked;
+      const choice = exercises[i].choice;
+      if (el.checked && choice)
+        exercises.forEach((ex, k) => {
+          if (k !== i && ex.choice === choice) state.enabled[k] = false;
+        });
+      store.set("included:" + state.session.id, Object.fromEntries(exercises.map((ex, k) => [ex.name, state.enabled[k]])));
       render();
     } else if (el.dataset.action === "opt") {
       store.set(el.dataset.key, el.checked);

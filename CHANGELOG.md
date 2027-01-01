@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 0.6.0 · 2027-01-01
+
+- Séances A et B raccourcies (17 à 18 min) et organisées en 3 blocs de 2 exercices enchaînés sans pause, avec 30 s de repos après chaque tour et 2 tours par bloc.
+- Renfo B : équilibre sur une jambe et respiration diaphragmatique retirés ; étirement des fléchisseurs de hanche un côté par tour ; cocher le clamshell décoche la marche latérale, et inversement.
+- Progression : 2 tours pendant tout le plan (le choix « 3 séries » disparaît), consignes des semaines 5, 16 et 17 mises à jour.
+- Les exercices cochés ou décochés dans une version précédente reviennent au réglage par défaut.
+
 ## 0.5.0 · 2027-01-01
 
 - Exercices chronométrés : le chrono part tout seul à la fin de la récup, sans bouton ni nouveau décompte. Si on passe la récup, il part après un décompte de 3 s. Le bouton « Démarrer » reste pour le premier exercice et après un retour en arrière.
