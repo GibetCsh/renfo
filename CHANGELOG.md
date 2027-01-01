@@ -1,5 +1,9 @@
 # Historique des versions
 
+## 0.5.0 · 2027-01-01
+
+- Exercices chronométrés : le chrono part tout seul à la fin de la récup, sans bouton ni nouveau décompte. Si on passe la récup, il part après un décompte de 3 s. Le bouton « Démarrer » reste pour le premier exercice et après un retour en arrière.
+
 ## 0.4.0 · 2026-12-13
 
 - Exemple intégré pour chaque exercice, dans la fiche et pendant la séance : animation (deux positions en boucle) ou lecteur vidéo YouTube. Pendant la récup, l'exemple de l'exercice suivant s'affiche.

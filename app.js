@@ -6,7 +6,7 @@
 
   const SIDE_SWITCH_REST = 10; // s, entre côté gauche et côté droit
   const SET_REST = 30; // s, entre deux séries du même exercice
-  const GET_READY = 3; // s, décompte avant un exercice chronométré
+  const GET_READY = 3; // s, décompte avant un chrono lancé à la main ou après une récup passée
 
   // ---------- Stockage local ----------
 
@@ -538,6 +538,8 @@
     beep(990, 0.4);
     vibrate([200, 100, 200]);
     next();
+    // La récup a déjà servi de décompte : le chrono suivant part tout de suite.
+    if (st.kind === "rest") autoStart(0);
   }
 
   // ---------- Déroulé ----------
@@ -557,6 +559,14 @@
     const st = state.steps[state.i];
     if (st.kind === "rest") startTimer(st.duration);
     else render();
+  }
+
+  // Après une récup, lance le chrono de l'exercice (s'il en a un) sans attendre d'appui.
+  function autoStart(ready) {
+    const st = state.steps[state.i];
+    if (st.kind !== "work" || st.ex.type !== "time") return;
+    if (ready > 0) startTimer(ready, "ready");
+    else startTimer(st.ex.target, "go");
   }
 
   function next() {
@@ -615,9 +625,13 @@
           }, 3000);
         }
         break;
-      case "next":
+      case "next": {
+        // Récup passée : court décompte pour se placer, jamais plus long que la récup restante.
+        const skippedRest = state.steps[state.i].kind === "rest" && t;
         next();
+        if (skippedRest) autoStart(Math.min(GET_READY, t.remaining));
         break;
+      }
       case "prev":
         prev();
         break;

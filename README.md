@@ -7,7 +7,7 @@ Petite webapp (HTML/CSS/JS, sans dépendance ni build) pour faire ses séances d
 - **Choisir sa séance** : Renfo A (tronc, épaules, portage) ou Renfo B (jambes, hanches, palmage).
 - **Fiche de séance** : exercices avec volume, description, adaptations, un exemple intégré (animation ou vidéo) et un lien vers un tutoriel détaillé. Choix du nombre de séries (1, 2 ou 3) et des exercices à inclure (le clamshell est une alternative décochée par défaut).
 - **Mode séance** : l'appli enchaîne les exercices série par série et côté par côté.
-  - Exercice chronométré : bouton « Démarrer », décompte de 3 s puis chrono, bips et vibration à la fin.
+  - Exercice chronométré : le chrono part tout seul à la fin de la récup (ou après un décompte de 3 s si on passe la récup), bips et vibration à la fin. Pour le premier exercice ou après un retour en arrière : bouton « Démarrer » et décompte de 3 s.
   - Exercice en répétitions : bouton « Fait, suivant ».
   - Récupération automatique entre les étapes (10 s pour changer de côté, 30 s entre séries, 40 s entre exercices), avec « +15 s » et « Passer ».
   - L'écran reste allumé pendant la séance (si le navigateur le permet).
