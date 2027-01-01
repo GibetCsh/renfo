@@ -13,10 +13,13 @@
 //   est       durée estimée d'une étape en secondes (type "reps"), pour la durée de la séance
 //   choice    exercices au choix : en cocher un décoche les autres du même nom
 //   video     lien vers la démo (ouvert dans un nouvel onglet)
-//   media     exemple intégré dans l'appli, au choix :
-//               { frames: ["img/…-0.jpg", "img/…-1.jpg"] }  positions de départ et d'arrivée, en boucle
-//               { gif: "url" }                               une animation GIF
-//               { youtube: "id" }                            un lecteur vidéo YouTube
+//   muscles   muscles travaillés (en orange sur l'animation)
+//   media     exemple intégré dans l'appli :
+//               anim: "nom"     boucle img/exercices/nom.webp + image fixe nom-poster.webp (ext: "svg" pour un SVG)
+//               still: "nom"    position à tenir, image fixe img/exercices/nom.webp
+//               side            côté montré par l'image ("gauche" ou "droite") : elle est retournée pour l'autre côté
+//               youtube: "id"   vidéo YouTube, en plus de l'animation ou à sa place
+//               photo           image affichée avant de lancer la vidéo, s'il n'y a pas d'animation
 //   optional  true si l'exercice est décoché par défaut (alternative)
 
 // Affiché sous le choix du nombre de tours.
@@ -42,7 +45,8 @@ window.SESSIONS = [
       {
         name: "Pompes",
         block: 1,
-        media: { frames: ["img/exercices/pompes-0.jpg", "img/exercices/pompes-1.jpg"] },
+        media: { anim: "pompes" },
+        muscles: "pectoraux, épaules, triceps",
         type: "reps",
         est: 30,
         target: "8 à 12 répétitions",
@@ -55,7 +59,8 @@ window.SESSIONS = [
       {
         name: "Dead bug",
         block: 1,
-        media: { frames: ["img/exercices/dead-bug-0.jpg", "img/exercices/dead-bug-1.jpg"] },
+        media: { anim: "dead-bug" },
+        muscles: "abdominaux",
         type: "reps",
         est: 40,
         target: "8 à 10 répétitions",
@@ -67,7 +72,8 @@ window.SESSIONS = [
       {
         name: "Y-T-W au sol",
         block: 2,
-        media: { youtube: "A0FzBIoqppg" },
+        media: { anim: "ytw", ext: "svg", youtube: "A0FzBIoqppg" },
+        muscles: "milieu du dos et arrière des épaules",
         type: "reps",
         est: 90,
         target: "10 répétitions par lettre (Y, T, W)",
@@ -83,21 +89,23 @@ window.SESSIONS = [
       {
         name: "Marche chargée à une main",
         block: 2,
-        media: { frames: ["img/exercices/marche-chargee-0.jpg", "img/exercices/marche-chargee-1.jpg"] },
+        media: { youtube: "1fb0Q2d0cd0", photo: "img/exercices/marche-chargee-photo.jpg" },
+        muscles: "obliques, avant-bras, trapèzes",
         type: "reps",
         est: 40,
         target: "40 m",
         volume: "2 × 40 m par côté",
         perSide: true,
         description:
-          "Charge d'un seul côté, buste droit sans pencher. Sac à dos lourd, bidon d'eau ou cabas rempli. La vidéo montre la version à deux mains (farmer's carry).",
+          "Charge d'un seul côté, buste droit sans pencher. Sac à dos lourd, bidon d'eau ou cabas rempli.",
         video:
           "https://support.runna.com/fr/articles/6382767-tutoriel-d-exercice-farmer-s-carry",
       },
       {
         name: "Planche latérale",
         block: 3,
-        media: { frames: ["img/exercices/planche-laterale-0.jpg", "img/exercices/planche-laterale-1.jpg"] },
+        media: { still: "planche-laterale", side: "gauche" },
+        muscles: "obliques, bas du dos, fessiers",
         type: "time",
         target: 30,
         volume: "2 × 30–45 s par côté",
@@ -111,7 +119,8 @@ window.SESSIONS = [
       {
         name: "Hollow hold",
         block: 3,
-        media: { youtube: "R4rLjkmbHjw" },
+        media: { still: "hollow-hold", youtube: "R4rLjkmbHjw" },
+        muscles: "abdominaux, obliques, avant des cuisses",
         type: "time",
         target: 20,
         volume: "2 × 20–30 s",
@@ -136,7 +145,8 @@ window.SESSIONS = [
       {
         name: "Squat bulgare",
         block: 1,
-        media: { youtube: "z0meGj_UsPM" },
+        media: { anim: "squat-bulgare", side: "droite", youtube: "z0meGj_UsPM" },
+        muscles: "cuisses et fessiers",
         type: "reps",
         est: 36,
         target: "8 répétitions, descente en 3 s",
@@ -152,7 +162,8 @@ window.SESSIONS = [
       {
         name: "Montée de mollets unilatérale",
         block: 1,
-        media: { youtube: "d6Cv1qKF_Jk" },
+        media: { anim: "mollets", side: "droite", youtube: "d6Cv1qKF_Jk" },
+        muscles: "mollets",
         type: "reps",
         est: 35,
         target: "12 à 15 répétitions",
@@ -167,7 +178,8 @@ window.SESSIONS = [
       {
         name: "Step-down",
         block: 2,
-        media: { youtube: "UfVYtlQ-5-Q" },
+        media: { anim: "step-down", side: "droite", youtube: "UfVYtlQ-5-Q" },
+        muscles: "cuisses et fessiers",
         type: "reps",
         est: 36,
         target: "8 répétitions, descente en 3 s",
@@ -181,7 +193,8 @@ window.SESSIONS = [
       {
         name: "Pont fessier unilatéral",
         block: 2,
-        media: { frames: ["img/exercices/pont-fessier-0.jpg", "img/exercices/pont-fessier-1.jpg"] },
+        media: { anim: "pont-fessier", side: "droite" },
+        muscles: "fessiers, arrière des cuisses",
         type: "reps",
         est: 30,
         target: "10 répétitions",
@@ -195,7 +208,8 @@ window.SESSIONS = [
       {
         name: "Marche latérale avec élastique",
         block: 3,
-        media: { frames: ["img/exercices/marche-laterale-0.jpg", "img/exercices/marche-laterale-1.jpg"] },
+        media: { youtube: "g0O6nPe0piY", photo: "img/exercices/marche-laterale-photo.jpg" },
+        muscles: "côté des hanches et fessiers",
         type: "reps",
         est: 25,
         target: "12 à 15 pas",
@@ -210,7 +224,8 @@ window.SESSIONS = [
       {
         name: "Clamshell",
         block: 3,
-        media: { youtube: "2mMuZk69yCo" },
+        media: { anim: "clamshell", side: "gauche", youtube: "2mMuZk69yCo" },
+        muscles: "côté des hanches et fessiers",
         type: "reps",
         est: 25,
         target: "12 à 15 répétitions",
@@ -226,7 +241,8 @@ window.SESSIONS = [
       {
         name: "Mobilité : fléchisseurs de hanche",
         block: 3,
-        media: { frames: ["img/exercices/flechisseurs-hanche-0.jpg", "img/exercices/flechisseurs-hanche-1.jpg"] },
+        media: { still: "flechisseurs-hanche", side: "droite" },
+        muscles: "avant de la hanche",
         type: "time",
         target: 60,
         volume: "1 min par côté",

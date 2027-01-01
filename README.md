@@ -4,12 +4,14 @@
 
 Petite webapp (HTML/CSS/JS, sans dépendance ni build) pour faire ses séances de renforcement sur téléphone.
 
-- **Choisir sa séance** : Renfo A (tronc, épaules, portage) ou Renfo B (jambes, hanches, palmage).
-- **Fiche de séance** : exercices avec volume, description, adaptations, un exemple intégré (animation ou vidéo) et un lien vers un tutoriel détaillé. Choix du nombre de tours par bloc (1 ou 2) et des exercices à inclure (le clamshell remplace la marche latérale quand on le coche).
-- **Mode séance** : l'appli déroule des blocs de 2 exercices enchaînés sans pause, tour par tour et côté par côté.
-  - Exercice chronométré : le chrono part tout seul à la fin de la récup (ou après un décompte de 3 s si on passe la récup, ou de 5 s s'il suit un autre exercice du bloc), bips et vibration à la fin. Pour le premier exercice ou après un retour en arrière : bouton « Démarrer » et décompte de 3 s.
-  - Exercice en répétitions : bouton « Fait, suivant ».
-  - Récupération automatique entre les étapes (10 s pour changer de côté, 30 s après chaque tour), avec « +15 s » et « Passer ».
+- **Accueil** : la séance du jour (ou la prochaine) est en tête, avec son profil et un bouton pour commencer directement.
+- **Profil de séance** : la séance est dessinée comme un profil de plongée. Chaque bloc est un palier, chaque récup une petite remontée. Pendant la séance, un point montre où on en est.
+- **Fiche de séance** : exercices par bloc, 1 ou 2 tours par bloc, et choix des exercices à inclure (marche latérale ou clamshell, au choix). Toucher un exercice ouvre sa fiche : animation, vidéo s'il y en a une, consignes, adaptation et muscles travaillés.
+- **Exemples animés** : muscles travaillés en orange, rythme calé sur la consigne (descente en 3 s pour le squat bulgare et le step-down), image retournée selon le côté à travailler. Toucher l'animation la fige.
+- **Mode séance** : l'appli enchaîne les exercices d'un bloc sans pause, tour par tour et côté par côté.
+  - Exercice chronométré : le chrono part tout seul après une récup, ou après un décompte de 5 s quand il suit un autre exercice du bloc.
+  - Exercice en répétitions : bouton « C'est fait ».
+  - Récupération automatique (10 s pour changer de côté, 30 s après chaque tour), écran turquoise, avec « +15 s » et « Passer ».
   - L'écran reste allumé pendant la séance (si le navigateur le permet).
 
 ## Lancer
@@ -21,14 +23,15 @@ Ouvrir `index.html` dans un navigateur, ou activer GitHub Pages sur la branche p
 Tout le contenu est dans [`data.js`](data.js). L'exemple de chaque exercice est défini par `media` :
 
 ```js
-media: { frames: ["img/exercices/x-0.jpg", "img/exercices/x-1.jpg"] } // deux positions en boucle
-media: { gif: "https://…/exercice.gif" }                              // une animation GIF
-media: { youtube: "ID_DE_LA_VIDEO" }                                  // un lecteur YouTube
+media: { anim: "pompes" }                         // img/exercices/pompes.webp + pompes-poster.webp
+media: { still: "planche-laterale", side: "gauche" } // position à tenir ; side = côté montré par l'image
+media: { anim: "mollets", side: "droite", youtube: "ID" } // animation et vidéo
+media: { youtube: "ID", photo: "img/exercices/x.jpg" }    // vidéo seule
 ```
 
 ## Crédits
 
-Les photos de `img/exercices/` viennent de [Free Exercise DB](https://github.com/yuhonas/free-exercise-db), dans le domaine public (Unlicense). Les vidéos YouTube appartiennent à leurs auteurs et sont seulement intégrées.
+Auteurs et licences des images : [img/exercices/CREDITS.md](img/exercices/CREDITS.md). Police [Saira](https://github.com/Omnibus-Type/Saira), sous [licence OFL](fonts/OFL.txt). Les vidéos YouTube appartiennent à leurs auteurs et sont seulement intégrées.
 
 ## Version
 

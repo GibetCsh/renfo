@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 0.7.0 · 2027-01-01
+
+- Nouvelle interface : accueil centré sur la séance du jour, liste d'exercices compacte, fiche détaillée par exercice, réglages regroupés, récup en turquoise pour la reconnaître de loin.
+- La séance est dessinée comme un profil de plongée, qui sert aussi de barre de progression.
+- Nouveaux exemples : 8 animations et 3 positions fixes avec les muscles travaillés en orange, retournées selon le côté. Vidéo pour la marche chargée et la marche latérale, et en complément pour 6 autres exercices.
+- Pendant la séance, tout tient à l'écran sans défiler. Bouton pour couper les bips.
+
 ## 0.6.0 · 2027-01-01
 
 - Séances A et B raccourcies (17 à 18 min) et organisées en 3 blocs de 2 exercices enchaînés sans pause, avec 30 s de repos après chaque tour et 2 tours par bloc.
